@@ -18,6 +18,7 @@ class UsersTable
                 TextColumn::make('email')
                     ->label('Email address')
                     ->searchable(),
+                TextColumn::make('games_count')->counts('games')->label('Games'),
                 TextColumn::make('email_verified_at')
                     ->placeholder('Unverified')
                     ->dateTime()

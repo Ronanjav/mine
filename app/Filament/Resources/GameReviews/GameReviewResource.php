@@ -9,7 +9,9 @@ use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -25,9 +27,9 @@ class GameReviewResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPuzzlePiece;
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 1;
 
-    protected static ?string $navigationLabel = 'My reviews';
+    protected static ?string $navigationLabel = 'My Games';
 
     public static function getEloquentQuery(): Builder
     {
@@ -40,7 +42,10 @@ class GameReviewResource extends Resource
             TextInput::make('title')->label('Game title')->required()->maxLength(255),
             TextInput::make('platform')->placeholder('PC, PS5, Switch…')->required()->maxLength(255),
             Select::make('genre')->options(array_combine(GameReview::GENRES, GameReview::GENRES))->required(),
-            Select::make('rating')->options(GameReview::RATINGS)->required(),
+            Select::make('rating')->options(GameReview::RATINGS)->default(0)->required(),
+            Toggle::make('favorite')->label('Add to favorites'),
+            Textarea::make('review')->rows(3)->maxLength(2000)->columnSpanFull()
+                ->dehydrateStateUsing(fn (?string $state): string => $state ?? ''),
             FileUpload::make('image')->label('Cover or screenshot')->image()
                 ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])->maxSize(5120)
                 ->disk('local')->visibility('private')->preventFilePathTampering()
@@ -55,8 +60,8 @@ class GameReviewResource extends Resource
             ->defaultSort('updated_at', 'desc')
             ->searchable(['review'])
             ->recordTitleAttribute('title')
-            ->emptyStateHeading('No game reviews yet')
-            ->emptyStateDescription('Rate your first game and add a cover or screenshot.')
+            ->emptyStateHeading('No games here yet')
+            ->emptyStateDescription('Add a game or update its rating in My Games.')
             ->columns([
                 ImageColumn::make('image')->disk('local')->visibility('private')
                     ->imageWidth(100)->imageHeight(72)->extraImgAttributes(['style' => 'border-radius: 8px; object-fit: cover']),
@@ -65,7 +70,8 @@ class GameReviewResource extends Resource
                 TextColumn::make('genre')->badge(),
                 TextColumn::make('rating')->color('warning')
                     ->formatStateUsing(fn (int $state): string => GameReview::RATINGS[$state]),
-                TextColumn::make('updated_at')->label('Updated')->date()->sortable(),
+                TextColumn::make('review')->wrap()->placeholder('-'),
+                TextColumn::make('updated_at')->label('Updated')->date()->timezone('Asia/Manila')->sortable(),
             ])
             ->filters([
                 SelectFilter::make('genre')->options(array_combine(GameReview::GENRES, GameReview::GENRES)),
@@ -73,7 +79,7 @@ class GameReviewResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()->iconButton()->tooltip('Edit review'),
-                DeleteAction::make()->iconButton()->tooltip('Delete review'),
+                DeleteAction::make()->iconButton()->tooltip('Delete game')->modalHeading('Delete game from all lists?'),
             ]);
     }
 

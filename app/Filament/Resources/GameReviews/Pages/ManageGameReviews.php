@@ -11,20 +11,13 @@ class ManageGameReviews extends ManageRecords
 {
     protected static string $resource = GameReviewResource::class;
 
-    protected static ?string $title = 'My game reviews';
+    protected static ?string $title = 'My Games';
 
     protected function getHeaderActions(): array
     {
         return [
-            CreateAction::make()->label('Rate game')->modalHeading('Rate a game')->createAnother(false)
-                ->using(function (array $data): GameReview {
-                    $review = new GameReview($data);
-                    $review->review = '';
-                    $review->user_id = auth()->id();
-                    $review->save();
-
-                    return $review;
-                }),
+            CreateAction::make()->label('Add game')->createAnother(false)
+                ->using(fn (array $data): GameReview => auth()->user()->games()->create($data)),
         ];
     }
 }

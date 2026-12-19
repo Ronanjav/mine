@@ -1,7 +1,8 @@
 <?php
 
-use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\BirthdayCalendar;
 use App\Filament\Pages\ThisMonth;
+use App\Filament\Resources\Birthdays\BirthdayResource;
 use App\Filament\Resources\Birthdays\Pages\CreateBirthday;
 use App\Filament\Resources\Birthdays\Pages\EditBirthday;
 use App\Filament\Resources\Birthdays\Pages\ListBirthdays;
@@ -15,37 +16,41 @@ uses(RefreshDatabase::class);
 
 beforeEach(function () {
     config(['auth.user_manager_id' => 1]);
+    filament()->getPanel('admin')->resources([BirthdayResource::class])
+        ->pages([BirthdayCalendar::class, ThisMonth::class])->register();
+    require base_path('vendor/filament/filament/routes/web.php');
+    app('router')->getRoutes()->refreshNameLookups();
 });
 
 test('guests must sign in to see birthdays', function () {
-    foreach (['birthdays', 'birthday-calendar', 'dashboard', 'this-month', 'todays-birthdays'] as $page) {
+    foreach (['birthdays', 'birthday-calendar', 'dashboard', 'this-month'] as $page) {
         $this->get('/admin/'.$page)->assertRedirect('/admin/login');
     }
 });
 
-test('today lists only Manila birthdays and observes leap days', function () {
+test('birthday reminders follow Manila dates and observe leap days', function () {
     config(['app.env' => 'local']);
     $this->actingAs(User::factory()->create());
     $this->travelTo(now('Asia/Manila')->setDate(2027, 2, 28)->setTime(0, 1));
-    $this->get('/admin/dashboard')->assertOk()
-        ->assertSeeTextInOrder(['Dashboard', "Today's Birthdays", 'Birthdays', 'Birthday Calendar'])
+    $this->get('/admin/birthdays')->assertOk()
+        ->assertSeeTextInOrder(['Dashboard', "Today's Reviews", 'Birthdays', 'Birthday Calendar'])
         ->assertDontSeeText('This Month')
         ->assertSee(ThisMonth::getUrl());
-    $this->get('/admin/todays-birthdays')->assertOk()->assertSee('No birthdays today');
+    $today = fn () => Birthday::all()->filter(fn (Birthday $birthday) => $birthday->reminder() === 'Today')->pluck('name')->all();
+    expect($today())->toBeEmpty();
 
     foreach (['Mira' => '2000-02-28', 'Luna' => '2004-02-29', 'Nora' => '2029-02-28', 'Jules' => '2000-03-01'] as $name => $date) {
         Birthday::factory()->create(['name' => $name, 'birth_date' => $date]);
     }
 
-    $this->get('/admin/todays-birthdays')->assertOk()->assertSee('Mira')->assertSee('Luna')
-        ->assertDontSee('Nora')->assertDontSee('Jules');
+    expect($today())->toEqualCanonicalizing(['Mira', 'Luna']);
     $this->travelTo(now('Asia/Manila')->setDate(2028, 2, 28));
-    $this->get('/admin/todays-birthdays')->assertOk()->assertSee('Mira')->assertDontSee('Luna');
+    expect($today())->toBe(['Mira']);
     $this->travelTo(now('Asia/Manila')->setDate(2028, 2, 29));
-    $this->get('/admin/todays-birthdays')->assertOk()->assertSee('Luna')->assertDontSee('Mira');
+    expect($today())->toBe(['Luna']);
 });
 
-test('dashboard reminders follow Manila dates across the new year', function () {
+test('birthday reminders follow Manila dates across the new year', function () {
     config(['app.env' => 'local']);
     $this->actingAs(User::factory()->create());
     $this->travelTo(now('Asia/Manila')->setDate(2026, 12, 31)->setTime(1, 0));
@@ -57,10 +62,8 @@ test('dashboard reminders follow Manila dates across the new year', function () 
         Birthday::factory()->create(['name' => $name, 'birth_date' => $date]);
     }
 
-    $dashboard = Livewire::test(Dashboard::class)
+    Livewire::test(ListBirthdays::class)
         ->assertSeeInOrder(['Eve', 'Today', 'New Year', 'Tomorrow', 'Last day', 'In 7 days', 'Later', 'In 8 days', 'Past', 'December 30, 2027', 'Future', 'December 31, 2028']);
-    expect(preg_replace('/\s+/', ' ', strip_tags($dashboard->html())))
-        ->toContain('Today 1', 'Next 7 days 2', 'This month 2');
 
     Livewire::test(ThisMonth::class)->assertSee('Past')->assertSee('Eve')->assertDontSee('New Year')->assertDontSee('Future');
 });
@@ -79,7 +82,7 @@ test('a signed-in user can add, view, edit and delete a birthday', function () {
 
     $birthday = Birthday::sole();
     expect($birthday->birth_date)->toBe('2000-03-12');
-    $this->followingRedirects()->get('/')->assertOk()->assertSee('Maya');
+    $this->get('/admin/birthdays')->assertOk()->assertSee('Maya');
 
     $birthday->update(['notes' => 'Send flowers']);
     Livewire::test(EditBirthday::class, ['record' => $birthday->id])

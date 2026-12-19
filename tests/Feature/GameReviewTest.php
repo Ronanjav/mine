@@ -15,11 +15,11 @@ beforeEach(function () {
     config(['app.env' => 'local', 'auth.user_manager_id' => null]);
 });
 
-test('the game journal requires login and is the home page', function () {
+test('the game journal requires login', function () {
     $this->get('/admin/game-reviews')->assertRedirect('/admin/login');
     $this->actingAs(User::factory()->create());
     $this->get('/')->assertRedirect('/admin/game-reviews');
-    $this->get('/admin/game-reviews')->assertOk()->assertSeeText('My game reviews');
+    $this->get('/admin/game-reviews')->assertOk()->assertSeeText('My Games');
     $this->get('/admin/dramas')->assertNotFound();
 });
 
@@ -27,7 +27,7 @@ test('a player can rate, revise and delete a game without writing a review', fun
     $disk = Storage::fake('local');
     $this->actingAs($player = User::factory()->create());
     $list = Livewire::test(ManageGameReviews::class)
-        ->mountAction('create')->assertFormFieldDoesNotExist('review')
+        ->mountAction('create')->assertFormFieldExists('review')
         ->fillForm([
             'title' => 'Moon Harbor',
             'platform' => 'PC',
@@ -45,7 +45,7 @@ test('a player can rate, revise and delete a game without writing a review', fun
     $list->assertSee('Moon Harbor')->assertSee('★★★★')->assertSee(basename($original))
         ->assertTableActionDoesNotExist('view')
         ->mountTableAction('edit', $review)
-        ->assertFormFieldDoesNotExist('review')
+        ->assertFormFieldExists('review')
         ->set('mountedActions.0.data.image', [])
         ->fillForm(['rating' => 5, 'image' => UploadedFile::fake()->image('new.jpg')])
         ->callMountedTableAction()->assertHasNoTableActionErrors();
@@ -97,7 +97,7 @@ test('sample reviews use real titles and local images and preserve edits on rese
     $this->assertDatabaseCount('users', 1);
     $this->assertDatabaseCount('game_reviews', 9);
     $list = Livewire::test(ManageGameReviews::class)->assertSee('Valorant')->assertSee('CrossFire')
-        ->assertTableColumnDoesNotExist('review')->assertDontSee('My edited review');
+        ->assertTableColumnExists('review')->assertSee('My edited review');
     foreach (GameReview::all() as $game) {
         expect($game->user_id)->toBe($player->id);
         $disk->assertExists($game->image);

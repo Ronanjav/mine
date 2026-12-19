@@ -2,12 +2,8 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Resources\Birthdays\BirthdayResource;
-use App\Filament\Resources\Birthdays\Tables\BirthdaysTable;
-use App\Models\Birthday;
+use App\Filament\Resources\GameReviews\GameReviewResource;
 use BackedEnum;
-use Carbon\CarbonImmutable;
-use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Grid;
@@ -29,45 +25,23 @@ class Dashboard extends Page implements HasTable
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedHome;
 
-    protected static ?int $navigationSort = 0;
-
-    protected function getHeaderActions(): array
-    {
-        return [
-            Action::make('newBirthday')->label('Add birthday')->url(BirthdayResource::getUrl('create')),
-        ];
-    }
+    protected static ?int $navigationSort = -1;
 
     public function content(Schema $schema): Schema
     {
-        $today = CarbonImmutable::today('Asia/Manila');
-        $todayCount = $upcomingCount = $monthCount = 0;
-        foreach (Birthday::query()->get() as $birthday) {
-            $next = $birthday->nextBirthday();
-            if ($next->isToday()) {
-                $todayCount++;
-            } elseif ($today->diffInDays($next) <= 7) {
-                $upcomingCount++;
-            }
-            if ($birthday->anniversary($today->year)->isSameMonth($today)) {
-                $monthCount++;
-            }
-        }
+        $ratings = GameReviewResource::getEloquentQuery()->where('rating', '>', 0)->pluck('rating');
 
         return $schema->components([
             Grid::make(3)->schema([
-                Stat::make('Today', $todayCount)
-                    ->icon(Heroicon::OutlinedClock)
-                    ->description($today->format('l, F j'))
+                Stat::make('Games reviewed', $ratings->count())
+                    ->icon(Heroicon::OutlinedPuzzlePiece)
+                    ->url(GameReviewResource::getUrl()),
+                Stat::make('Average rating', $ratings->isEmpty() ? 'No ratings yet' : number_format($ratings->avg(), 1).' / 5')
+                    ->icon(Heroicon::OutlinedStar)
+                    ->color('warning'),
+                Stat::make('Five-star games', $ratings->filter(fn (int $rating): bool => $rating === 5)->count())
+                    ->icon(Heroicon::OutlinedTrophy)
                     ->color('success'),
-                Stat::make('Next 7 days', $upcomingCount)
-                    ->icon(Heroicon::OutlinedCalendarDays)
-                    ->description('Starting tomorrow')
-                    ->url(BirthdayCalendar::getUrl()),
-                Stat::make('This month', $monthCount)
-                    ->icon(Heroicon::OutlinedRectangleStack)
-                    ->description('All birthdays in '.$today->format('F'))
-                    ->url(ThisMonth::getUrl()),
             ]),
             EmbeddedTable::make(),
         ]);
@@ -75,9 +49,10 @@ class Dashboard extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        return BirthdaysTable::configure($table)
-            ->query(Birthday::query())
-            ->heading('Upcoming birthdays')
-            ->emptyStateHeading('Add a birthday to start getting reminders');
+        return GameReviewResource::table($table)
+            ->query(GameReviewResource::getEloquentQuery()->where('rating', '>', 0))
+            ->heading('Recent game reviews')
+            ->recordActions([])
+            ->defaultPaginationPageOption(5);
     }
 }

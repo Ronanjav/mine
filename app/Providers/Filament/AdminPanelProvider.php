@@ -2,11 +2,11 @@
 
 namespace App\Providers\Filament;
 
-use App\Filament\Resources\Birthdays\BirthdayResource;
+use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\TodaysReviews;
+use App\Filament\Resources\GameReviews\FavoritesResource;
 use App\Filament\Resources\GameReviews\GameReviewResource;
-use App\Filament\Resources\Grades\GradeResource;
-use App\Filament\Resources\Students\StudentResource;
-use App\Filament\Resources\Tasks\TaskResource;
+use App\Filament\Resources\GameReviews\WishlistResource;
 use App\Filament\Resources\Users\UserResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -41,15 +41,8 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Sky,
                 'success' => Color::Emerald,
             ])
-            ->resources([
-                GameReviewResource::class,
-                BirthdayResource::class,
-                StudentResource::class,
-                GradeResource::class,
-                TaskResource::class,
-                UserResource::class,
-            ])
-            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
+            ->resources([GameReviewResource::class, WishlistResource::class, FavoritesResource::class, UserResource::class])
+            ->pages([Dashboard::class, TodaysReviews::class])
 
             ->middleware([
                 DisableBladeIconComponents::class,

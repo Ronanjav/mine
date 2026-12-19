@@ -22,7 +22,7 @@ test('the watchlist requires sign in and viewers cannot access birthdays', funct
     $this->actingAs(User::factory()->create());
 
     $this->get('/admin/dramas')->assertOk()->assertSeeText('My AI-drama watchlist');
-    $this->get('/admin/birthdays')->assertForbidden();
+    $this->get('/admin/birthdays')->assertRedirect('/admin/game-reviews');
 });
 
 test('a viewer can track episodes, review a finished drama and remove it', function () {
